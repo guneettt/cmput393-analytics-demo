@@ -2,8 +2,9 @@
   'use strict';
   var script = document.currentScript;
   var endpoint = script && script.dataset.endpoint;
+  var nodes = script ? (script.dataset.nodes || '').split(',').map(function (url) { return url.trim(); }).filter(Boolean) : [];
   var siteId = script && script.dataset.siteId;
-  if (!endpoint || !siteId) return;
+  if ((!endpoint && !nodes.length) || !siteId) return;
 
   var visitorKey = 'analytics_visitor_' + siteId;
   var sessionKey = 'analytics_session_' + siteId;
@@ -23,7 +24,8 @@
   }
   localStorage.setItem(sessionKey, JSON.stringify(session));
 
-  fetch(endpoint.replace(/\/$/, '') + '/api/v2/events', {
+  var target = nodes.length ? nodes[Math.floor(Math.random() * nodes.length)] : endpoint;
+  fetch(target.replace(/\/$/, '') + '/api/v2/events', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify([{
@@ -36,5 +38,9 @@
       session_id: session.id
     }]),
     keepalive: true
-  }).catch(function () {});
+  }).then(function (response) {
+      if (!response.ok) console.warn('Analytics event rejected:', response.status);
+    }).catch(function (error) {
+      console.warn('Analytics event could not be sent:', error);
+    });
 }());
